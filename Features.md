@@ -19,6 +19,25 @@ The short version:
   control; in the Saved view it also matches the saved article's text, not just
   its title), and a Readability/web-view proxy.
   Bulk mark-as-read shows an **Undo** toast that restores exactly that batch.
+- **Bulk actions from a checkbox selection** — every post row carries a
+  checkbox; opening a post checks its own box too, and **Select All** grabs the
+  whole current view (every post the current filters match, not just what's
+  scrolled into view). Selected posts can be **tagged** (add and remove in the
+  same pass, with a clickable chip for every tag already on the selection so
+  removing one never depends on retyping its exact stored spelling),
+  **starred/unstarred** (same short undo window as a single unstar), added to a
+  **YouTube playlist**, or **moved to a different feed** — including out of
+  Saved Articles onto a real subscription once you've found its feed. Each row
+  also carries its own tag icon beside the star, filled when the post is
+  tagged, opening the same Edit Tags dialog for a one-off add or remove.
+  **Date dividers** appear in the post list when sorted by published/received
+  date.
+- **Filter, then act on the whole result** — *Filter this view* narrows the
+  post list as you type — by title, link or feed name — separately from
+  **Search**, which is a server query that changes what's fetched. **Move all
+  shown to feed…** then files everything the filter matched, resolved
+  server-side, so it covers the whole view rather than just what's scrolled
+  into view.
 - **Rich content** — embeds that actually render (curated trusted-host
   allowlist), inline podcast audio (including audio borrowed from a separate
   host feed), file attachments, recovered YouTube/Bandcamp/SoundCloud embeds,
@@ -69,7 +88,14 @@ The short version:
   (never auto-pruned, archived offline) whenever it's starred **or** tagged; the
   unified **Saved** view browses everything kept, filterable per feed and per tag.
   Typing a tag **autocompletes from your existing tags**, so they stay consistent
-  instead of sprouting near-duplicates.
+  instead of sprouting near-duplicates. A few sites need special handling to
+  capture properly (a page that is images rather than prose, or a player the
+  page loads with JavaScript); those have per-site adapters and need no setup.
+- **Dropping a feed offers to deal with what you kept from it** — bring its
+  kept posts back to the top of the Inbox, so what you saved from it is the
+  first thing you see rather than something filed months deep, or, when the
+  feed itself was the mistake, drop the lot: untag, unstar and delete the
+  offline copies in one go.
 - **Read-it-later** — save any page via menu, bookmarklet, `/api/save` (share
   sheets), or a browser extension that ships the rendered page past paywalls;
   saved articles get offline capture, tags, and an e-ink **Read Mode** at
@@ -179,6 +205,16 @@ The short version:
   is, the measured time remaining and what is queued behind it, with **Stop** for
   the current batch and **Remove** for anything queued. It survives a reload and
   shows up in any tab.
+- **Picks up where you left off** — close the tab, press Back once too often,
+  or swipe the app away, and reopening Lectio returns you to the same article,
+  scrolled to the same place. It also installs to your home screen as a
+  standalone app via the bundled web app manifest.
+- **Reader view is a pull-down** — on a phone, pull down from the top of an
+  article to toggle Reader view, and pull again to come back.
+- **Off-site links always open in a new tab** — following a link in place
+  would lose your position, and on a phone Back no longer leaves the app, so
+  there'd be no cheap way back; an off-site link therefore never navigates the
+  reading tab away from you.
 - **Phone layout** — below 720px the three panes stack and one shows at a time
   (folders → posts → article), with a back control on each and Back stepping down
   the stack rather than leaving the page. It is the *same* app, not a second
@@ -308,6 +344,8 @@ The short version:
 - **Inline podcast player** — entries with a podcast audio enclosure get a native `<audio>` player (plus a download link) at the top of the article. Audio is detected by MIME type or by the file extension on the URL path, so query-string/auth-tokened URLs and untyped enclosures still match; if a feed has no enclosure but its entry link points straight at an audio file, that's used instead. Audio that lives only in `<media:content>` / `<media:group>` (which the underlying feed library drops) is recovered too: the raw feed is re-parsed in the background on first open and the resulting per-entry audio URL is cached, so the player fills in without slowing the article open
 - **Podcast audio from a separate host feed** — some sites publish a *website* feed (rich show notes, no audio) while the MP3s live in a separate feed on a podcast host (Libsyn, Buzzsprout, Transistor, Megaphone, Simplecast, …). When an entry has no playable audio, Lectio finds that host feed (referenced on the episode page) in the background and **borrows the audio into the website feed**: it matches each post to the right episode (by title, then episode number) in the host feed and plays its MP3 inline — so you get notes *and* audio in one subscription, no duplicate feed. If an episode can't be matched, the article instead shows a one-click **Subscribe to the audio feed** banner (only when that feed isn't already subscribed). These discovery/borrow fetches identify honestly as Lectio by default, escalating to a browser User-Agent only when a host actually refuses (HTTP 403) — the Cloudflare-gated podcast hosts — so we never spoof a site that's happy to serve us
 - **Attachments** — non-audio enclosures (magazine PDFs, EPUBs, and other downloadable files) are listed in an **Attachments** section at the foot of the article, each as a direct download link with its file name and size (placeholder sizes are hidden). Audio enclosures are skipped here since they already appear as the inline player above
+- **Attachments panel (kept articles)** — a kept (starred or tagged) article's offline capture grabs every file it links to, not just RSS enclosures; the Attachments panel under a kept article's body lists every file the archive captured, individually or all-deletable, and lets you save one that the feed's own attachment-extension policy doesn't cover without widening that policy for every other post
+- **Inline LaTeX math** — math-heavy blogs that ship their own MathJax/KaTeX source (`\(...\)`/`\[...\]`) get it typeset in the article pane via a bundled KaTeX, instead of showing as raw source
 - **Embeds that actually render** — `reader`/feedparser sanitize feeds by *destroying* anything off their allowlist (iframes, SVG, MathML, audio/video), so embedded videos and players silently vanish. Lectio parses feeds with that sanitization disabled and applies its **own** allowlist instead, keeping `<iframe>` embeds from a curated trusted-host list (YouTube, Vimeo, Dailymotion, Twitch, SoundCloud, Bandcamp, Spotify, Twitter/X, CodePen, Reddit, Archive.org) as sandboxed players, plus sanitized inline SVG and MathML — while still dropping scripts, event handlers, and unsafe URLs. So a video embedded mid-article just plays
 - **Recovered YouTube embeds** (legacy/backfill) — the feed library strips the embed `<iframe>` from post content (e.g. a WordPress YouTube block), leaving an empty figure with the video id gone. Lectio re-parses the raw feed (with sanitization off, where the original iframe survives), caches the recovered video id(s) per entry, and rebuilds a privacy-enhanced `youtube-nocookie` player in place — so videos embedded mid-article actually play. Recovery shares the same raw-feed re-parse as the podcast-audio fallback; a newly-seen post queues the scan and fills in on the next open
 - **Inline rendering fixups** — emoji glyphs embedded as images (WordPress wp-smiley, IP.Board/twemoji) are sized to match the surrounding text instead of rendering as full-size images; body images load with `referrerpolicy="no-referrer"` so hotlink-protected hosts (which swap a placeholder image when the referer is foreign) serve the real image, and known hotlink hosts are routed through the built-in image proxy so even a previously cached placeholder is bypassed. The proxy keeps a server-side cache of fetched images (`LECTIO_IMG_CACHE_DAYS` last-accessed retention, `0` = keep forever; downscaled to `LECTIO_IMG_CACHE_MAX_DIM` px on the longest side — both adjustable in the Administration page), so images load faster on revisits and survive short-lived signed CDN URLs (e.g. DeviantArt/wixmp) even after their tokens expire
@@ -372,7 +410,8 @@ The short version:
 - **Duplicate feed scan** (Manage Feeds → Duplicates) — detects feeds subscribed more than once under different URL variants: trailing-slash differences, format-selector params (`?alt=rss`), and known equivalent/renamed domains (e.g. `old.reddit.com` ↔ `www.reddit.com`, and `tapastic.com` → `tapas.io`). Renamed domains are rewritten automatically when adding or importing feeds. Same-folder duplicates are auto-removed; cross-folder duplicates let you choose which folder to keep. Optional **Rescue unread posts** (default on) marks entries in the surviving feed as unread if the removed feed had them unread, preventing posts silently lost to Deduplicate rules from disappearing permanently.
 - **Discovery resilience** — advertised `<link rel="alternate">` URLs are verified; when a site's autodiscovery points at a dead feed (e.g. a stale `/rss` left behind after a move), the conventional paths (`/feed.xml`, `/atom.xml`, …) are probed instead, and pasting the dead URL directly probes the same way. URLs pasted without a scheme (`www.example.com`) are accepted. Site-specific mappings cover sites whose pages don't advertise their feeds (paste a pinboard.in page like `/popular/` or a `u:user`/`t:tag` filter and the matching feeds.pinboard.in feed is found automatically)
 - **dev.to filtered feeds** — paste a dev.to front-page or tag URL and the Add Feed dialog offers filters the raw RSS firehose lacks: top-posts window, English-only, minimum reactions, excluded tags — editable later in feed Properties → Tuning
-- **Bluesky image recovery** — bsky.app RSS is text-only; Lectio pulls each post's images from the AT Protocol API so they show in the reader, including content-labeled posts
+- **Bluesky image and video recovery** — bsky.app RSS is text/image-only; Lectio pulls each post's images from the AT Protocol API so they show in the reader (including content-labeled posts), and recovers video posts too, with real inline HLS playback rather than a link out
+- **Outbound fetch escalation** — an optional outbound SOCKS5/HTTP proxy (e.g. a VPN container on the same Docker network) can route feed fetches around geoblocks or per-IP rate limits, off by default and settable instance-wide or per user in Settings. A feed still failing through the proxy can escalate further — only in "As needed" mode and only off configured URLs — to FlareSolverr (real headless Chrome, purpose-built for Cloudflare/DDoS-Guard challenges) for a feed still showing an actual challenge page, then to a last-resort backend (e.g. a Tailscale exit node reaching a real home IP) as the final fallback. Settings → Feeds → **Fetch Tiers** lists which feeds are currently routing through each tier, so it's visible how much the proxy and the last-resort backend are actually being used
 - **Curation is never dropped on unsubscribe** — removing a feed that has starred/tagged items offers to move that curation onto another feed first, with a per-entry checkbox list; **Combine** merges multi-selected feeds into one survivor (migrating stars, tags, and optionally unread state). **Move to feed…** carries one entry's star, tags, and read state onto another feed; **Move visible to feed…** batch-moves everything currently shown in the post list. Consolidating a duplicate feed moves its tags and stars onto the survivor
 - **Delete post… / Edit date… / Edit title…** (entry context menu) — permanently remove a garbage entry (tombstoned against resurrection), fix a garbage published date, or rename a post; corrections are pinned so a refresh can't revert them
 - **Redirector canonicalization** — starred articles whose links go through a feed redirector (FeedBurner feedproxy, FeedsPortal) are rewritten to the resolved URL so they outlive the redirector service
